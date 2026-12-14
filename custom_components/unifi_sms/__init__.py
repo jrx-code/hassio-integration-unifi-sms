@@ -27,6 +27,7 @@ from .const import (
     SERVICE_SEND,
 )
 from .coordinator import UnifiSmsConfigEntry, UnifiSmsCoordinator
+from .endpoint import modem_endpoint
 from .sms import parse_recipients
 
 _LOGGER = logging.getLogger(__name__)
@@ -73,7 +74,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: UnifiSmsConfigEntry) -> bool:
     modem = U5GModem(
-        entry.data[CONF_HOST],
+        modem_endpoint(hass, entry.data[CONF_HOST]),
         entry.data[CONF_PORT],
         entry.data[CONF_USERNAME],
         entry.data[CONF_PRIVATE_KEY],
@@ -84,6 +85,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: UnifiSmsConfigEntry) -> 
         await modem.sim_state()
     except (U5GAuthError, U5GHostKeyError) as err:
         await modem.close()
+        if isinstance(err, U5GHostKeyError) and entry.data[CONF_HOST].startswith("entity:"):
+            # The address source can briefly point at the previous lease owner.
+            raise ConfigEntryNotReady(str(err)) from err
         raise ConfigEntryAuthFailed(str(err)) from err
     except U5GError as err:
         await modem.close()
@@ -127,7 +131,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: UnifiSmsConfigEntry) ->
     if not receives(entry):
         return
     modem = U5GModem(
-        entry.data[CONF_HOST],
+        modem_endpoint(hass, entry.data[CONF_HOST]),
         entry.data[CONF_PORT],
         entry.data[CONF_USERNAME],
         entry.data[CONF_PRIVATE_KEY],

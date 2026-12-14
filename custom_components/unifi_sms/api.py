@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+from collections.abc import Callable
 
 import asyncssh
 
@@ -53,7 +54,7 @@ class U5GModem:
 
     def __init__(
         self,
-        host: str,
+        host: str | Callable[[], str],
         port: int,
         username: str,
         private_key: str,
@@ -74,9 +75,10 @@ class U5GModem:
         # Without a pinned host key (first contact in the config flow) any key is accepted
         # and the caller stores it via server_host_key().
         known_hosts = ([asyncssh.import_public_key(self._host_key)], [], []) if self._host_key else None
+        host = self._host() if callable(self._host) else self._host
         try:
             return await asyncssh.connect(
-                self._host,
+                host,
                 port=self._port,
                 username=self._username,
                 client_keys=[self._client_key],
@@ -91,7 +93,7 @@ class U5GModem:
         except asyncssh.HostKeyNotVerifiable as err:
             raise U5GHostKeyError(str(err)) from err
         except (OSError, asyncio.TimeoutError, asyncssh.Error) as err:
-            raise U5GConnectionError(f"{self._host}:{self._port}: {err}") from err
+            raise U5GConnectionError(f"{host}:{self._port}: {err}") from err
 
     async def _ensure(self) -> asyncssh.SSHClientConnection:
         if self._conn is None or self._conn.is_closed():
@@ -114,7 +116,7 @@ class U5GModem:
         state = (result.stdout if isinstance(result.stdout, str) else "").strip()
         if state != self.hook_state:
             log = _LOGGER.warning if state not in (hook.RESULT_INSTALLED, hook.RESULT_PRESENT) else _LOGGER.debug
-            log("Receive hook on %s: %s %s", self._host, state or "failed", result.stderr or "")
+            log("Receive hook: %s %s", state or "failed", result.stderr or "")
         self.hook_state = state
 
     def server_host_key(self) -> str:
@@ -129,7 +131,7 @@ class U5GModem:
             await self._conn.wait_closed()
             self._conn = None
 
-    async def _run(self, command: str, label: str, stdin: str | None = None) -> asyncssh.SSHCompletedProcess:
+    async def _run(self, command: str, label: str, stdin: str | None = None, *, retry: bool = True) -> asyncssh.SSHCompletedProcess:
         async with self._lock:
             for attempt in (1, 2):
                 conn = await self._ensure()
@@ -137,14 +139,15 @@ class U5GModem:
                     return await conn.run(command, input=stdin, check=False, timeout=COMMAND_TIMEOUT)
                 except (asyncssh.Error, OSError) as err:
                     # A dropped keepalive connection surfaces here; reconnect once.
-                    self._conn = None
-                    if attempt == 2:
+                    await self.close()
+                    if not retry or attempt == 2:
                         raise U5GConnectionError(f"{label}: {err}") from err
                     _LOGGER.debug("Reconnecting after %s failed: %s", label, err)
         raise AssertionError("unreachable")
 
     async def call(self, method: str, params: dict | None = None) -> dict:
-        result = await self._run(ubus_command(method, params, timeout=COMMAND_TIMEOUT - 5), method)
+        result = await self._run(ubus_command(method, params, timeout=COMMAND_TIMEOUT - 5), method,
+                                 retry=method != "send-sms")
         out = result.stdout if isinstance(result.stdout, str) else ""
         if result.exit_status != 0:
             raise U5GError(f"{method}: ubus exited {result.exit_status}: {result.stderr!s}".strip())

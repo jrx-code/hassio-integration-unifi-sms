@@ -156,3 +156,11 @@ async def test_options_only_trusted_needs_list(hass, modem):
     assert entry.options["trusted_senders"] == "+48111111111"
     assert entry.options["daily_limit"] == 20
     assert entry.options["ascii_only"] is True
+
+async def test_setup_detects_connection_to_a_different_host_between_reads(hass, modem):
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    modem.server_host_key.side_effect = [HOST_KEY, PUBLIC_KEY]
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {**USER_INPUT, CONF_PRIVATE_KEY: PRIVATE_KEY}
+    )
+    assert result["errors"] == {"base": "host_key_changed"}

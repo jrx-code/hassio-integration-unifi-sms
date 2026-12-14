@@ -70,6 +70,14 @@ Where it connects and whether it works is visible on the device page: the
 *Modem connection* sensor (host, port, user, host key fingerprint) and the *Receive
 hook* sensor. **Download diagnostics** gives the same with keys and numbers redacted.
 
+For a changing modem address, enter a DNS name that follows the modem, or enter
+`entity:sensor.modem_ip` in the address field. Use an existing Home Assistant
+sensor whose state is the modem's **reachable SSH management IP**. On reconnect
+the integration reads its current IPv4 or IPv6 address and checks the pinned SSH
+key. An unavailable sensor is retried. A carrier-assigned WAN address only works
+if the modem accepts SSH there and HA can route to it. An existing private TCP
+relay can also be used: enter the relay host and its listening port.
+
 ## Options
 
 | Option | |

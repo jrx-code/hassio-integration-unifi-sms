@@ -3,9 +3,9 @@
     "step": {
       "user": {
         "title": "Connect to the UniFi 5G modem",
-        "description": "Home Assistant connects to the modem itself over SSH, so it needs the modem's address and the Device SSH login.\n\n**Modem IP address**: UniFi Network → UniFi Devices → your 5G modem → Overview → IP Address. On a UniFi gateway the modem usually sits on an internal network that is routed from the LAN.\n\n**Device SSH username**: UniFi Network → UniFi Devices → Device Updates and Settings (bottom left) → Device SSH Settings → Device SSH Authentication (Settings → System → Advanced → Device Authentication on UniFi Network older than 9.2.87). Turn it on there if it is off.\n\nLeave the private key empty to let Home Assistant generate one; the next step shows the public key to add in UniFi.",
+        "description": "Home Assistant connects to the modem itself over SSH, so it needs the modem's address and the Device SSH login.\n\n**Modem address (IP, DNS, or entity:sensor.name)**: UniFi Network → UniFi Devices → your 5G modem → Overview → IP Address. On a UniFi gateway the modem usually sits on an internal network that is routed from the LAN.\n\n**Device SSH username**: UniFi Network → UniFi Devices → Device Updates and Settings (bottom left) → Device SSH Settings → Device SSH Authentication (Settings → System → Advanced → Device Authentication on UniFi Network older than 9.2.87). Turn it on there if it is off.\n\nLeave the private key empty to let Home Assistant generate one; the next step shows the public key to add in UniFi.",
         "data": {
-          "host": "Modem IP address",
+          "host": "Modem address (IP, DNS, or entity:sensor.name)",
           "port": "SSH port",
           "username": "Device SSH username",
           "private_key": "Private key (OpenSSH format, optional)"
@@ -15,7 +15,7 @@
         "title": "Authorise the key",
         "description": "Add this public key in UniFi Network → UniFi Devices → Device Updates and Settings (bottom left) → Device SSH Settings → SSH Keys, wait until the modem is provisioned (about a minute), then submit. Fix the address or user below if the connection fails; the key stays the same.\n\n`{public_key}`",
         "data": {
-          "host": "Modem IP address",
+          "host": "Modem address (IP, DNS, or entity:sensor.name)",
           "port": "SSH port",
           "username": "Device SSH username"
         }
@@ -31,7 +31,7 @@
         "title": "Change the modem connection",
         "description": "Use this when the modem's IP address or the Device SSH username changed. The key stays the same and must remain in UniFi Network → UniFi Devices → Device Updates and Settings (bottom left) → Device SSH Settings → SSH Keys:\n\n`{public_key}`",
         "data": {
-          "host": "Modem IP address",
+          "host": "Modem address (IP, DNS, or entity:sensor.name)",
           "port": "SSH port",
           "username": "Device SSH username"
         }

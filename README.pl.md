@@ -71,6 +71,14 @@ To, dokąd integracja się łączy i czy działa, widać na stronie urządzenia:
 *Połączenie z modemem* (host, port, użytkownik, odcisk klucza hosta) i sensor
 *Hook odbioru*. **Pobierz diagnostykę** daje to samo z ukrytymi kluczami i numerami.
 
+Jeśli adres modemu się zmienia, wpisz nazwę DNS wskazującą na modem albo
+`entity:sensor.modem_ip`. Wskaż istniejący sensor HA, którego stanem jest
+**osiągalny z HA adres zarządzania SSH modemu**. Przy ponownym połączeniu
+integracja odczyta aktualny adres IPv4 lub IPv6 i sprawdzi zapamiętany klucz SSH.
+Po niedostępności sensora ponowi próbę. Adres WAN przydzielony przez operatora
+zadziała, jeśli modem przyjmuje tam SSH i HA ma do niego trasę. Jeżeli masz już
+prywatny przekaźnik TCP, podaj jego adres i port nasłuchu.
+
 ## Opcje
 
 | Opcja | |
