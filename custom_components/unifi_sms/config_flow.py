@@ -9,7 +9,7 @@ from typing import Any
 import voluptuous as vol
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.const import CONF_HOST, CONF_PORT, CONF_USERNAME
-from homeassistant.core import callback
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.selector import (
     BooleanSelector,
     NumberSelector,
@@ -48,6 +48,7 @@ from .const import (
     MODE_SEND_RECEIVE,
 )
 from .coordinator import UnifiSmsConfigEntry
+from .endpoint import modem_endpoint
 from .sms import parse_recipients
 
 _LOGGER = logging.getLogger(__name__)
@@ -55,15 +56,19 @@ _LOGGER = logging.getLogger(__name__)
 CONF_ACCEPT_HOST_KEY = "accept_new_host_key"
 
 
-async def _probe(data: dict[str, Any], host_key: str | None) -> tuple[str, dict, dict]:
+async def _probe(hass: HomeAssistant, data: dict[str, Any], host_key: str | None) -> tuple[str, dict, dict]:
     """Connect once. Returns (host key, device info, SIM state)."""
+    endpoint = modem_endpoint(hass, data[CONF_HOST])
     modem = U5GModem(
-        data[CONF_HOST], data[CONF_PORT], data[CONF_USERNAME], data[CONF_PRIVATE_KEY], host_key
+        endpoint() if callable(endpoint) else endpoint, data[CONF_PORT], data[CONF_USERNAME], data[CONF_PRIVATE_KEY], host_key
     )
     try:
         device = await modem.device_info()
+        key = modem.server_host_key()
         sim = await modem.sim_state()
-        return modem.server_host_key(), device, sim
+        if key != modem.server_host_key():
+            raise U5GHostKeyError("Modem identity changed during setup")
+        return key, device, sim
     finally:
         await modem.close()
 
@@ -156,7 +161,7 @@ class UnifiSmsConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_connect(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         try:
-            host_key, device, sim = await _probe(self._data, None)
+            host_key, device, sim = await _probe(self.hass, self._data, None)
         except U5GError as err:
             _LOGGER.debug("Probe failed: %s", err)
             errors["base"] = _error_key(err)
@@ -184,7 +189,7 @@ class UnifiSmsConfigFlow(ConfigFlow, domain=DOMAIN):
             accept = user_input.get(CONF_ACCEPT_HOST_KEY, False)
             pinned = None if accept else self._data.get(CONF_HOST_KEY)
             try:
-                host_key, device, _sim = await _probe(self._data, pinned)
+                host_key, device, _sim = await _probe(self.hass, self._data, pinned)
             except U5GError as err:
                 errors["base"] = _error_key(err)
             else:
@@ -211,7 +216,7 @@ class UnifiSmsConfigFlow(ConfigFlow, domain=DOMAIN):
                 CONF_USERNAME: user_input[CONF_USERNAME].strip(),
             }
             try:
-                _host_key, device, _sim = await _probe(data, entry.data[CONF_HOST_KEY])
+                _host_key, device, _sim = await _probe(self.hass, data, entry.data[CONF_HOST_KEY])
             except U5GError as err:
                 errors["base"] = _error_key(err)
             else:
